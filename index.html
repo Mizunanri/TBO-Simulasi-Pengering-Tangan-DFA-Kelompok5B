@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi DFA Pengering Tangan</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    margin: 0;
+    padding: 20px;
+    color: #253247;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+
+h1, h2 {
+    text-align: center;
+}
+
+.subtitle {
+    text-align: center;
+    color: #64748b;
+    margin-bottom: 25px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px #0000000c;
+}
+
+.machine {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 15px;
+    padding: 25px;
+    text-align: center;
+}
+
+.dryer {
+    font-size: 75px;
+    margin: 10px;
+}
+
+.air {
+    color: #0ea5e9;
+    font-size: 24px;
+    min-height: 35px;
+}
+
+.active-air {
+    animation: blow 0.5s infinite alternate;
+}
+
+@keyframes blow {
+    from { transform: translateY(0); opacity: 0.4; }
+    to { transform: translateY(-8px); opacity: 1; }
+}
+
+.status {
+    display: inline-block;
+    padding: 9px 18px;
+    border-radius: 20px;
+    background: #e2e8f0;
+    font-weight: bold;
+    margin: 10px;
+}
+
+.status.on {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.status.off {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+button {
+    padding: 12px 18px;
+    margin: 5px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: white;
+    font-weight: bold;
+    background: #2563eb;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+button.reset {
+    background: #64748b;
+}
+
+.state {
+    display: inline-block;
+    padding: 15px;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    margin: 5px;
+    min-width: 130px;
+    background: #f8fafc;
+}
+
+.state.active {
+    border: 3px solid #2563eb;
+    background: #dbeafe;
+    font-weight: bold;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    border: 1px solid #cbd5e1;
+    padding: 10px;
+    text-align: center;
+}
+
+th {
+    background: #e2e8f0;
+}
+
+.log {
+    background: #0f172a;
+    color: #a7f3d0;
+    padding: 15px;
+    border-radius: 8px;
+    min-height: 100px;
+    max-height: 220px;
+    overflow-y: auto;
+    font-family: monospace;
+    line-height: 1.7;
+}
+
+.info {
+    color: #475569;
+    line-height: 1.7;
+}
+
+@media(max-width: 600px) {
+    body { padding: 10px; }
+    .state { min-width: 90px; }
+    table { font-size: 12px; }
+    th, td { padding: 6px; }
+}
+
+.camera-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+.camera-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #0f172a;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.camera-frame video, .camera-frame canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+}
+.camera-frame canvas { pointer-events: none; }
+.camera-help { font-size: 14px; color: #64748b; line-height: 1.6; }
+.camera-indicator {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 18px;
+    background: #e2e8f0;
+    font-weight: bold;
+    margin: 8px 0;
+}
+.camera-indicator.detected { background: #dcfce7; color: #15803d; }
+.camera-indicator.not-detected { background: #fee2e2; color: #b91c1c; }
+button.secondary { background: #0f766e; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+@media(max-width: 700px) {
+    .camera-layout { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>SIMULASI PENGERING TANGAN OTOMATIS</h1>
+<p class="subtitle">
+    Penerapan Deterministic Finite Automaton (DFA)
+</p>
+
+<!-- SIMULASI MESIN -->
+<div class="card">
+    <h2>1. Simulasi Cara Kerja Pengering Tangan</h2>
+
+    <div class="machine">
+
+        <div class="dryer" id="dryer">🖐️</div>
+
+        <div class="air" id="air">
+            Pengering dalam keadaan mati
+        </div>
+
+        <div>
+            Status Mesin:
+            <span class="status off" id="motor">
+                KIPAS MATI
+            </span>
+        </div>
+
+        <h3 id="machineStatus">Standby - Menunggu Tangan</h3>
+
+        <p id="description">
+            Sensor inframerah menunggu keberadaan tangan pengguna.
+        </p>
+
+        <p>
+            Waktu pengeringan:
+            <strong id="countdown">-</strong>
+        </p>
+
+    </div>
+</div>
+
+
+<!-- KAMERA DAN DETEKSI TANGAN -->
+<div class="card">
+    <h2>2. Sensor Kamera (Deteksi Tangan)</h2>
+    <div class="camera-layout">
+        <div>
+            <div class="camera-frame">
+                <video id="cameraVideo" autoplay playsinline muted></video>
+                <canvas id="cameraCanvas"></canvas>
+            </div>
+            <p>
+                <button id="startCameraButton" onclick="startCamera()">Aktifkan Kamera</button>
+                <button id="stopCameraButton" class="reset" onclick="stopCamera()" disabled>Matikan Kamera</button>
+            </p>
+        </div>
+        <div>
+            <div id="cameraStatus" class="camera-indicator not-detected">KAMERA BELUM AKTIF</div>
+            <p><strong>Deteksi tangan:</strong> <span id="handStatus">Belum dimulai</span></p>
+            <p><strong>Input sensor terakhir:</strong> <span id="sensorInput">-</span></p>
+            <p class="camera-help">
+                Arahkan telapak tangan ke kamera. Saat tangan terdeteksi, sistem mengirim
+                input H. Saat tangan tidak lagi terlihat, sistem mengirim input N.
+                Gunakan kamera melalui localhost (Live Server) atau HTTPS.
+            </p>
+            <p class="camera-help">
+                Jika browser meminta izin, pilih <b>Allow / Izinkan</b> untuk akses kamera.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- TOMBOL INPUT -->
+<div class="card">
+    <h2>3. Kontrol Manual Simulasi</h2>
+
+    <p class="info">
+        Tekan tombol untuk memberikan input kepada DFA.
+        Sistem akan menentukan perpindahan state berdasarkan
+        input yang diterima.
+    </p>
+
+    <button onclick="sendInput('H')">
+        🖐️ Deteksi Tangan (H)
+    </button>
+
+    <button onclick="sendInput('N')">
+        ✋ Jauhkan Tangan (N)
+    </button>
+
+    <button onclick="sendInput('W')">
+        ⏱ Waktu Selesai (W)
+    </button>
+
+    <button class="reset" onclick="resetSimulation()">
+        Reset Simulasi
+    </button>
+</div>
+
+<!-- STATE DFA -->
+<div class="card">
+    <h2>4. Visualisasi State DFA</h2>
+
+    <div style="text-align:center">
+
+        <div class="state active" id="q0">
+            q0<br>STANDBY
+        </div>
+
+        <div class="state" id="q1">
+            q1<br>DRYING
+        </div>
+
+        <div class="state" id="q2">
+            q2<br>STOPPED
+        </div>
+
+    </div>
+
+    <p class="info">
+        State aktif akan berubah sesuai input yang diberikan.
+        q0 merupakan kondisi awal, q1 merupakan kondisi
+        pengeringan, dan q2 merupakan kondisi selesai.
+    </p>
+
+    <h3>Informasi Transisi</h3>
+
+    <p id="transition">
+        State awal: q0 (Standby)
+    </p>
+
+    <p id="inputInfo">
+        Input terakhir: Belum ada
+    </p>
+
+    <p id="stateInfo">
+        State sekarang: q0
+    </p>
+
+    <p id="acceptInfo">
+        Status penerimaan: Belum ada siklus selesai
+    </p>
+</div>
+
+<!-- TABEL TRANSISI -->
+<div class="card">
+    <h2>5. Tabel Transisi DFA</h2>
+
+    <table>
+        <tr>
+            <th>State</th>
+            <th>Input H</th>
+            <th>Input N</th>
+            <th>Input W</th>
+        </tr>
+        <tr>
+            <td>q0</td>
+            <td>q1</td>
+            <td>q0</td>
+            <td>q0</td>
+        </tr>
+        <tr>
+            <td>q1</td>
+            <td>q1</td>
+            <td>q2</td>
+            <td>q2</td>
+        </tr>
+        <tr>
+            <td>q2</td>
+            <td>q1</td>
+            <td>q0</td>
+            <td>q0</td>
+        </tr>
+    </table>
+
+    <p class="info">
+        H = Tangan terdeteksi |
+        N = Tangan tidak terdeteksi |
+        W = Waktu pengeringan selesai
+    </p>
+</div>
+
+<!-- LOG -->
+<div class="card">
+    <h2>6. Riwayat Proses DFA</h2>
+
+    <div class="log" id="log">
+        Sistem dimulai pada q0 (Standby).<br>
+    </div>
+</div>
+
+<!-- PENJELASAN -->
+<div class="card">
+    <h2>7. Penjelasan Sistem</h2>
+
+    <p class="info">
+        Sistem pengering tangan otomatis menggunakan sensor
+        untuk mendeteksi keberadaan tangan pengguna.
+        Ketika tangan terdeteksi, sistem berpindah dari q0
+        menuju q1 dan kipas mulai menyala.
+    </p>
+
+    <p class="info">
+        Selama tangan masih terdeteksi, sistem tetap berada
+        pada q1. Ketika tangan dijauhkan atau waktu pengeringan
+        selesai, sistem berpindah menuju q2 dan kipas berhenti.
+        Setelah itu, sistem kembali ke q0 untuk menunggu
+        pengguna berikutnya.
+    </p>
+</div>
+
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+<script>
+
+// DEFINISI DFA
+const transitions = {
+    q0: { H: "q1", N: "q0", W: "q0" },
+    q1: { H: "q1", N: "q2", W: "q2" },
+    q2: { H: "q1", N: "q0", W: "q0" }
+};
+
+const stateNames = {
+    q0: "Standby",
+    q1: "Drying",
+    q2: "Stopped"
+};
+
+const descriptions = {
+    q0: "Sensor inframerah menunggu keberadaan tangan pengguna.",
+    q1: "Sensor mendeteksi tangan. Kipas menyala dan mengeluarkan udara untuk mengeringkan tangan.",
+    q2: "Proses pengeringan selesai. Kipas berhenti dan mesin bersiap kembali ke standby."
+};
+
+let currentState = "q0";
+let lastInput = "-";
+let timer = null;
+let resetTimer = null;
+let remaining = 5;
+
+// Variabel sensor kamera
+let cameraStream = null;
+let handDetector = null;
+let cameraRunning = false;
+let cameraBusy = false;
+let stableHandState = false;
+let pendingHandState = null;
+let pendingHandTimer = null;
+let lastSensorEventAt = 0;
+const HAND_CONFIRM_MS = 450; // Mengurangi deteksi yang berubah-ubah karena gerakan kecil
+
+function sendInput(input) {
+
+    clearInterval(timer);
+    clearTimeout(resetTimer);
+
+    let oldState = currentState;
+
+    // FUNGSI TRANSISI DFA
+    currentState = transitions[currentState][input];
+    lastInput = input;
+    const sensorInput = document.getElementById("sensorInput");
+    if (sensorInput && (input === "H" || input === "N")) {
+        sensorInput.textContent = input === "H" ? "H - Tangan terdeteksi" : "N - Tangan tidak terdeteksi";
+    }
+
+    updateDisplay();
+
+    let inputName = {
+        H: "Tangan terdeteksi",
+        N: "Tangan tidak terdeteksi",
+        W: "Waktu pengeringan selesai"
+    };
+
+    addLog(
+        oldState + " --" + input + "--> " + currentState +
+        " | " + inputName[input]
+    );
+
+    // Jika masuk state drying
+    if (currentState === "q1") {
+        startDrying();
+    }
+
+    // Jika masuk state stopped
+    if (currentState === "q2") {
+        stopDrying();
+
+        // Kembali ke standby setelah 1,5 detik
+        resetTimer = setTimeout(() => {
+            sendInput("N");
+        }, 1500);
+    }
+
+    // Jika tetap standby
+    if (currentState === "q0") {
+        stopDrying();
+    }
+}
+
+function startDrying() {
+
+    remaining = 5;
+
+    document.getElementById("countdown").textContent =
+        remaining + " detik";
+
+    timer = setInterval(() => {
+
+        remaining--;
+
+        document.getElementById("countdown").textContent =
+            remaining + " detik";
+
+        if (remaining <= 0) {
+            clearInterval(timer);
+            sendInput("W");
+        }
+
+    }, 1000);
+}
+
+function stopDrying() {
+    clearInterval(timer);
+
+    document.getElementById("countdown").textContent = "-";
+}
+
+function updateDisplay() {
+
+    // Mengubah state yang aktif
+    ["q0", "q1", "q2"].forEach(state => {
+        document.getElementById(state).classList.toggle(
+            "active",
+            currentState === state
+        );
+    });
+
+    // Mengubah kondisi mesin
+    let motor = document.getElementById("motor");
+    let air = document.getElementById("air");
+    let dryer = document.getElementById("dryer");
+
+    if (currentState === "q1") {
+
+        motor.textContent = "KIPAS MENYALA";
+        motor.className = "status on";
+
+        air.textContent = "〰️ 💨 UDARA KELUAR 💨 〰️";
+        air.className = "air active-air";
+
+        dryer.textContent = "🖐️";
+
+    } else {
+
+        motor.textContent = "KIPAS MATI";
+        motor.className = "status off";
+
+        air.textContent = "Pengering dalam keadaan mati";
+        air.className = "air";
+
+        dryer.textContent =
+            currentState === "q2" ? "✓" : "🖐️";
+    }
+
+    document.getElementById("machineStatus").textContent =
+        stateNames[currentState];
+
+    document.getElementById("description").textContent =
+        descriptions[currentState];
+
+    document.getElementById("transition").textContent =
+        "Perpindahan terakhir: " + currentState;
+
+    document.getElementById("inputInfo").textContent =
+        "Input terakhir: " + lastInput;
+
+    document.getElementById("stateInfo").textContent =
+        "State sekarang: " + currentState +
+        " (" + stateNames[currentState] + ")";
+
+    document.getElementById("acceptInfo").textContent =
+        currentState === "q2"
+        ? "Status penerimaan: DITERIMA (Siklus selesai)"
+        : "Status penerimaan: Belum menyelesaikan siklus";
+}
+
+function addLog(message) {
+
+    let log = document.getElementById("log");
+
+    log.innerHTML += message + "<br>";
+
+    log.scrollTop = log.scrollHeight;
+}
+
+
+// ================= SENSOR KAMERA DAN DETEKSI TANGAN =================
+
+async function startCamera() {
+    const video = document.getElementById("cameraVideo");
+    const status = document.getElementById("cameraStatus");
+    const startButton = document.getElementById("startCameraButton");
+    const stopButton = document.getElementById("stopCameraButton");
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        status.textContent = "KAMERA TIDAK DIDUKUNG";
+        alert("Browser tidak mendukung akses kamera. Buka halaman melalui localhost (Live Server) atau HTTPS.");
+        return;
+    }
+
+    if (typeof Hands === "undefined") {
+        status.textContent = "LIBRARY DETEKSI GAGAL DIMUAT";
+        alert("Library MediaPipe belum berhasil dimuat. Periksa koneksi internet, lalu muat ulang halaman.");
+        return;
+    }
+
+    try {
+        status.textContent = "MEMINTA IZIN KAMERA...";
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+        });
+
+        video.srcObject = cameraStream;
+        await video.play();
+
+        handDetector = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+        handDetector.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.60
+        });
+        handDetector.onResults(handleHandResults);
+
+        cameraRunning = true;
+        stableHandState = false;
+        pendingHandState = null;
+        status.textContent = "KAMERA AKTIF";
+        status.className = "camera-indicator";
+        document.getElementById("handStatus").textContent = "Belum ada tangan terdeteksi";
+        startButton.disabled = true;
+        stopButton.disabled = false;
+
+        processCameraFrame();
+        addLog("Sensor kamera diaktifkan.");
+    } catch (error) {
+        console.error(error);
+        status.textContent = "KAMERA GAGAL DIAKTIFKAN";
+        status.className = "camera-indicator not-detected";
+        alert("Kamera tidak dapat diaktifkan. Pastikan izin kamera diberikan dan kamera tidak sedang digunakan aplikasi lain.");
+        stopCamera();
+    }
+}
+
+async function processCameraFrame() {
+    if (!cameraRunning || cameraBusy) return;
+
+    const video = document.getElementById("cameraVideo");
+    if (video.readyState >= 2 && handDetector) {
+        cameraBusy = true;
+        try {
+            await handDetector.send({ image: video });
+        } catch (error) {
+            console.error("Kesalahan pemrosesan kamera:", error);
+        }
+        cameraBusy = false;
+    }
+
+    if (cameraRunning) {
+        requestAnimationFrame(processCameraFrame);
+    }
+}
+
+function handleHandResults(results) {
+    const canvas = document.getElementById("cameraCanvas");
+    const ctx = canvas.getContext("2d");
+    const video = document.getElementById("cameraVideo");
+
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const handsFound = results.multiHandLandmarks && results.multiHandLandmarks.length > 0;
+
+    if (handsFound) {
+        for (const landmarks of results.multiHandLandmarks) {
+            drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: "#00E676", lineWidth: 4 });
+            drawLandmarks(ctx, landmarks, { color: "#FF1744", lineWidth: 2, radius: 3 });
+        }
+    }
+
+    document.getElementById("handStatus").textContent =
+        handsFound ? "TANGAN TERDETEKSI" : "TIDAK ADA TANGAN";
+
+    updateStableHandDetection(handsFound);
+}
+
+function updateStableHandDetection(handFound) {
+    if (handFound === stableHandState) {
+        pendingHandState = null;
+        clearTimeout(pendingHandTimer);
+        return;
+    }
+
+    if (pendingHandState === handFound) return;
+
+    pendingHandState = handFound;
+    clearTimeout(pendingHandTimer);
+
+    pendingHandTimer = setTimeout(() => {
+        if (!cameraRunning || pendingHandState !== handFound) return;
+
+        stableHandState = handFound;
+        pendingHandState = null;
+        const now = Date.now();
+
+        if (handFound) {
+            document.getElementById("cameraStatus").textContent = "TANGAN TERDETEKSI";
+            document.getElementById("cameraStatus").className = "camera-indicator detected";
+            document.getElementById("sensorInput").textContent = "H - Tangan terdeteksi";
+            addLog("Sensor kamera mendeteksi tangan: input H.");
+            sendInput("H");
+        } else {
+            document.getElementById("cameraStatus").textContent = "KAMERA AKTIF";
+            document.getElementById("cameraStatus").className = "camera-indicator";
+            document.getElementById("sensorInput").textContent = "N - Tangan tidak terdeteksi";
+            addLog("Sensor kamera tidak lagi melihat tangan: input N.");
+            sendInput("N");
+        }
+        lastSensorEventAt = now;
+    }, HAND_CONFIRM_MS);
+}
+
+function stopCamera() {
+    cameraRunning = false;
+    cameraBusy = false;
+    clearTimeout(pendingHandTimer);
+    pendingHandState = null;
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    const video = document.getElementById("cameraVideo");
+    if (video) video.srcObject = null;
+
+    const canvas = document.getElementById("cameraCanvas");
+    if (canvas) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+
+    if (handDetector) {
+        handDetector.close();
+        handDetector = null;
+    }
+
+    stableHandState = false;
+    document.getElementById("cameraStatus").textContent = "KAMERA BELUM AKTIF";
+    document.getElementById("cameraStatus").className = "camera-indicator not-detected";
+    document.getElementById("handStatus").textContent = "Kamera dimatikan";
+    document.getElementById("startCameraButton").disabled = false;
+    document.getElementById("stopCameraButton").disabled = true;
+    addLog("Sensor kamera dimatikan.");
+}
+
+
+function resetSimulation() {
+
+    clearInterval(timer);
+    clearTimeout(resetTimer);
+
+    currentState = "q0";
+    lastInput = "-";
+
+    updateDisplay();
+
+    document.getElementById("log").innerHTML =
+        "Simulasi direset. Sistem kembali ke q0 (Standby).<br>";
+
+    document.getElementById("transition").textContent =
+        "State awal: q0 (Standby)";
+
+    document.getElementById("inputInfo").textContent =
+        "Input terakhir: Belum ada";
+
+    document.getElementById("countdown").textContent = "-";
+}
+
+// Tampilan awal
+updateDisplay();
+
+window.addEventListener("beforeunload", () => {
+    if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+});
+
+</script>
+
+</body>
+</html>
